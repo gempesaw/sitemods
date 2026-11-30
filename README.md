@@ -69,8 +69,8 @@ Save/Comment button.
 ## Slack
 
 `sites/slack/hide-pr-unfurls.js` — hides the unfurled preview card
-under GitHub pull request links in other people's messages. Your own
-stay visible so you can remove them for everyone.
+under GitHub pull request links in other people's messages, and removes
+the preview from your own messages for everyone, with a toast saying so.
 
 ## Adding a mod
 
