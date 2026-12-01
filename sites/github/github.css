@@ -60,3 +60,21 @@ html[data-sitemods-pr-chrome-hidden] [class*="prc-PageLayout-PageLayoutRoot"] {
 .sitemods-close { margin-left: 32px; }
 .sitemods-ready { margin-right: 8px; }
 .sitemods-description { margin-right: 4px; }
+
+.sitemods-branch {
+  flex: 1 1 0;
+  min-width: 0;
+  align-self: center;
+  margin: 0 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--fgColor-muted, #8b949e);
+  cursor: pointer;
+}
+.sitemods-branch:hover { color: var(--fgColor-accent, #4493f8); }
