@@ -23,6 +23,23 @@
     return "REBASE";
   }
 
+  async function mergeWhenReady(owner, repo, number) {
+    const nonce = document.querySelector('meta[name="fetch-nonce"]')?.content;
+    const r = await fetch(`${location.origin}/${owner}/${repo}/pull/${number}/page_data/enable_auto_merge`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+        "github-verified-fetch": "true",
+        "x-requested-with": "XMLHttpRequest",
+        ...(nonce && { "x-fetch-nonce": nonce }),
+      },
+      body: JSON.stringify({ mergeMethod: "GROUP" }),
+    });
+    if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
+  }
+
   async function merge(owner, repo, number) {
     const vars = { owner, repo, number: Number(number) };
     const { repository } = await github({ query: PR_QUERY, variables: vars });
@@ -36,10 +53,7 @@
     if (queue.repository.mergeQueue) {
       if (pr.autoMergeRequest) return toast(`#${number} already merges when ready`);
       try {
-        await github({
-          query: `mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id }) { clientMutationId } }`,
-          variables: { id: pr.id },
-        });
+        await mergeWhenReady(owner, repo, number);
         return toast(`#${number} joins the merge queue once checks and approvals pass`);
       } catch (autoMergeError) {
         const r = await github({
