@@ -34,11 +34,20 @@
 
     const queue = await github({ query: QUEUE_QUERY, variables: { owner, repo, branch: pr.baseRefName } });
     if (queue.repository.mergeQueue) {
-      const r = await github({
-        query: `mutation($id: ID!) { enqueuePullRequest(input: { pullRequestId: $id }) { mergeQueueEntry { position } } }`,
-        variables: { id: pr.id },
-      });
-      return toast(`Queued #${number} at position ${r.enqueuePullRequest.mergeQueueEntry.position}`);
+      if (pr.autoMergeRequest) return toast(`#${number} already merges when ready`);
+      try {
+        await github({
+          query: `mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id }) { clientMutationId } }`,
+          variables: { id: pr.id },
+        });
+        return toast(`#${number} joins the merge queue once checks and approvals pass`);
+      } catch {
+        const r = await github({
+          query: `mutation($id: ID!) { enqueuePullRequest(input: { pullRequestId: $id }) { mergeQueueEntry { position } } }`,
+          variables: { id: pr.id },
+        });
+        return toast(`Queued #${number} at position ${r.enqueuePullRequest.mergeQueueEntry.position}`);
+      }
     }
 
     const method = mergeMethod(repository);
@@ -76,7 +85,7 @@
       const button = nav.querySelector("button").cloneNode(false);
       button.classList.add("sitemods-merge");
       button.dataset.variant = "primary";
-      button.title = "Merge, add to the merge queue, or turn on auto-merge";
+      button.title = "Merge when ready: queue or merge once checks and approvals pass";
       button.textContent = "Merge";
       button.addEventListener("click", async () => {
         button.disabled = true;
