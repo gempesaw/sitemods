@@ -41,10 +41,12 @@
           variables: { id: pr.id },
         });
         return toast(`#${number} joins the merge queue once checks and approvals pass`);
-      } catch {
+      } catch (autoMergeError) {
         const r = await github({
           query: `mutation($id: ID!) { enqueuePullRequest(input: { pullRequestId: $id }) { mergeQueueEntry { position } } }`,
           variables: { id: pr.id },
+        }).catch((e) => {
+          throw new Error(`auto-merge: ${autoMergeError.message}; enqueue: ${e.message}`);
         });
         return toast(`Queued #${number} at position ${r.enqueuePullRequest.mergeQueueEntry.position}`);
       }
