@@ -3,7 +3,6 @@
   const PR_PAGE = /^\/([^/]+)\/([^/]+)\/pull\/(\d+)(\/|$)/;
 
   async function closePr(owner, repo, number) {
-    if (!confirm(`Close pull request #${number}?`)) return;
     try {
       await github({
         method: "PATCH",
