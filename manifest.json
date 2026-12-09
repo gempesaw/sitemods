@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "description": "Personal per-site tweaks.",
   "permissions": [
-    "storage"
+    "storage",
+    "contextMenus",
+    "scripting"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -53,7 +55,8 @@
       ],
       "js": [
         "lib/mods.js",
-        "sites/slack/hide-pr-unfurls.js"
+        "sites/slack/hide-pr-unfurls.js",
+        "sites/slack/self-dm.js"
       ],
       "css": [
         "sites/slack/slack.css"

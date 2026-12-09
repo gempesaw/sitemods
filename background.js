@@ -44,3 +44,63 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   return true;
 });
+
+const SELF_DM_URL = "https://app.slack.com/client/T02SX4ABHK4/D07FK5B346S";
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({ id: "slack-self-dm", title: "DM this to myself in Slack", contexts: ["selection"] });
+});
+
+function pageToast(tabId, message, error = false) {
+  chrome.scripting.executeScript({
+    target: { tabId },
+    args: [message, error],
+    func: (message, error) => {
+      const el = document.createElement("div");
+      el.textContent = message;
+      el.style.cssText = `position:fixed;right:16px;bottom:16px;z-index:2147483647;padding:10px 14px;border-radius:6px;color:#fff;background:${error ? "#da3633" : "#238636"};font:13px system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.3)`;
+      document.body.append(el);
+      setTimeout(() => el.remove(), error ? 8000 : 3000);
+    },
+  }).catch(() => {});
+}
+
+async function selectedText(tab, info) {
+  try {
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, frameIds: [info.frameId ?? 0] },
+      func: () => getSelection().toString(),
+    });
+    return result?.result || info.selectionText;
+  } catch {
+    return info.selectionText;
+  }
+}
+
+async function slackTab() {
+  const [existing] = await chrome.tabs.query({ url: "https://app.slack.com/*" });
+  if (existing) return existing.id;
+  const tab = await chrome.tabs.create({ url: SELF_DM_URL, active: false });
+  return tab.id;
+}
+
+async function sendToSlack(tabId, text) {
+  for (let i = 0; i < 30; i++) {
+    try {
+      const r = await chrome.tabs.sendMessage(tabId, { type: "slack-self-dm", text });
+      if (r) return r;
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  return { ok: false, error: "Slack tab never answered" };
+}
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId !== "slack-self-dm" || !tab?.id) return;
+
+  const text = await selectedText(tab, info);
+  if (!text?.trim()) return pageToast(tab.id, "Nothing selected", true);
+
+  const r = await sendToSlack(await slackTab(), `${text}\n\n${tab.url}`);
+  pageToast(tab.id, r.ok ? "Sent to your Slack DM" : `Slack DM failed: ${r.error}`, !r.ok);
+});
