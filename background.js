@@ -90,15 +90,56 @@ async function slackTab() {
   return tab.id;
 }
 
-async function sendToSlack(tabId, text) {
+const SELF_DM = "D07FK5B346S";
+
+async function slackSession(tabId) {
   for (let i = 0; i < 30; i++) {
     try {
-      const r = await chrome.tabs.sendMessage(tabId, { type: "slack-self-dm", text });
-      if (r) return r;
-    } catch {}
+      const r = await chrome.tabs.sendMessage(tabId, { type: "slack-session" });
+      if (r?.ok) return r;
+      if (r) throw new Error(r.error);
+    } catch (e) {
+      if (!/Receiving end|Could not establish/.test(e.message)) throw e;
+    }
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  return { ok: false, error: "Slack tab never answered" };
+  throw new Error("Slack tab never answered; reload it");
+}
+
+async function slackApi(session, method, params) {
+  const form = new FormData();
+  form.append("token", session.token);
+  for (const [k, v] of Object.entries(params)) form.append(k, v);
+
+  const url = `${session.url.replace(/\/$/, "")}/api/${method}`;
+  let res;
+  try {
+    res = await fetch(url, { method: "POST", body: form, credentials: "include" });
+  } catch (e) {
+    throw new Error(`${url}: ${e.message}`);
+  }
+  const json = await res.json();
+  if (!json.ok) throw new Error(`${method}: ${json.error}`);
+  return json;
+}
+
+function slackEscape(text) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+async function sendToSlack(tabId, text) {
+  try {
+    const session = await slackSession(tabId);
+
+    const me = (await slackApi(session, "auth.test", {})).user_id;
+    const { channel } = await slackApi(session, "conversations.info", { channel: SELF_DM });
+    if (!channel.is_im || channel.user !== me) throw new Error(`refusing: ${SELF_DM} is not your DM with yourself`);
+
+    await slackApi(session, "chat.postMessage", { channel: SELF_DM, text: slackEscape(text), unfurl_links: "false", unfurl_media: "false" });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
 }
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
