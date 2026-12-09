@@ -49,6 +49,12 @@ const SELF_DM_URL = "https://app.slack.com/client/T02SX4ABHK4/D07FK5B346S";
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({ id: "slack-self-dm", title: "DM this to myself in Slack", contexts: ["selection"] });
+  chrome.contextMenus.create({
+    id: "gif-github-embed",
+    title: "Copy as GitHub embed",
+    contexts: ["page", "image", "link"],
+    documentUrlPatterns: ["https://tenor.com/*", "https://giphy.com/gifs/*"],
+  });
 });
 
 function pageToast(tabId, message, error = false) {
@@ -103,4 +109,58 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
   const r = await sendToSlack(await slackTab(), `${text}\n\n${tab.url}`);
   pageToast(tab.id, r.ok ? "Sent to your Slack DM" : `Slack DM failed: ${r.error}`, !r.ok);
+});
+
+function gifEmbed(href, ogGif) {
+  const url = new URL(href);
+
+  const tenor = url.pathname.match(/^\/(?:[a-z-]+\/)?view\/(.+)-gif-\d+/);
+  if (url.hostname === "tenor.com" && tenor) {
+    if (!ogGif) throw new Error("no GIF on this page");
+    return { src: ogGif, alt: tenor[1].replace(/-/g, " ") };
+  }
+
+  const giphy = url.pathname.match(/^\/gifs\/(?:(.+)-)?([A-Za-z0-9]+)\/?$/);
+  if (url.hostname === "giphy.com" && giphy) {
+    return { src: `https://media.giphy.com/media/${giphy[2]}/giphy-downsized-medium.gif`, alt: (giphy[1] ?? "gif").replace(/-/g, " ") };
+  }
+
+  throw new Error("not a Tenor or Giphy GIF page");
+}
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId !== "gif-github-embed" || !tab?.id) return;
+
+  const [{ result: page }] = await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    func: () => ({
+      href: location.href,
+      ogGif: document.querySelector('meta[property="og:image"][content$=".gif"]')?.content ?? null,
+    }),
+  });
+
+  let html;
+  try {
+    const { src, alt } = gifEmbed(page.href, page.ogGif);
+    html = `<img src="${src}" width="400" alt="${alt.replace(/"/g, "&quot;")}">`;
+  } catch (e) {
+    return pageToast(tab.id, `GitHub embed failed: ${e.message}`, true);
+  }
+
+  await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    args: [html],
+    func: async (html) => {
+      try {
+        await navigator.clipboard.writeText(html);
+      } catch {
+        const area = Object.assign(document.createElement("textarea"), { value: html });
+        document.body.append(area);
+        area.select();
+        document.execCommand("copy");
+        area.remove();
+      }
+    },
+  });
+  pageToast(tab.id, `Copied ${html}`);
 });
