@@ -142,6 +142,51 @@ async function sendToSlack(tabId, text) {
   }
 }
 
+const OUTBOX_CHANNELS = {
+  C0AFNP0DN20: "test-gempesaw",
+  C06V57SNFV1: "infra-platform-priv",
+};
+
+async function postToChannel(channelId, text) {
+  const name = OUTBOX_CHANNELS[channelId];
+  if (!name) throw new Error(`refusing: ${channelId} is not on the allowlist`);
+
+  const session = await slackSession(await slackTab());
+  const { channel } = await slackApi(session, "conversations.info", { channel: channelId });
+  if (channel.name !== name) throw new Error(`refusing: ${channelId} is #${channel.name}, expected #${name}`);
+
+  const posted = await slackApi(session, "chat.postMessage", { channel: channelId, text: slackEscape(text) });
+  const { permalink } = await slackApi(session, "chat.getPermalink", { channel: channelId, message_ts: posted.ts });
+  return permalink;
+}
+
+let outbox = null;
+
+function connectOutbox() {
+  if (outbox) return;
+  try {
+    outbox = chrome.runtime.connectNative("sitemods_host");
+  } catch {
+    outbox = null;
+    return;
+  }
+  outbox.onDisconnect.addListener(() => { outbox = null; });
+  outbox.onMessage.addListener(async ({ id, channel, text }) => {
+    try {
+      const permalink = await postToChannel(channel, text);
+      outbox?.postMessage({ id, ok: true, permalink });
+    } catch (e) {
+      outbox?.postMessage({ id, ok: false, error: e.message });
+    }
+  });
+}
+
+chrome.runtime.onStartup.addListener(connectOutbox);
+chrome.runtime.onInstalled.addListener(connectOutbox);
+chrome.alarms.create("outbox", { periodInMinutes: 1 });
+chrome.alarms.onAlarm.addListener(connectOutbox);
+connectOutbox();
+
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== "slack-self-dm" || !tab?.id) return;
 

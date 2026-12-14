@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+dir="$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts"
+mkdir -p "$dir"
+cat > "$dir/sitemods_host.json" <<JSON
+{
+  "name": "sitemods_host",
+  "description": "Relays queued Slack posts to the sitemods extension",
+  "path": "$here/native-host",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://hfcdmkmhpfgoilpecnnhalalgmihflpm/"]
+}
+JSON
+echo "installed $dir/sitemods_host.json"

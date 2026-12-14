@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+import json
+import sys
+import time
+import uuid
+from pathlib import Path
+
+OUTBOX = Path.home() / ".local/state/sitemods/slack-outbox"
+
+if len(sys.argv) != 2:
+    sys.exit("usage: slack-post <channel-id> < message.txt")
+
+text = sys.stdin.read().rstrip("\n")
+if not text:
+    sys.exit("empty message")
+
+OUTBOX.mkdir(parents=True, exist_ok=True)
+request_id = uuid.uuid4().hex
+tmp = OUTBOX / f"{request_id}.tmp"
+tmp.write_text(json.dumps({"channel": sys.argv[1], "text": text}))
+tmp.rename(OUTBOX / f"{request_id}.request.json")
+
+result = OUTBOX / f"{request_id}.result.json"
+for _ in range(600):
+    if result.exists():
+        reply = json.loads(result.read_text())
+        result.unlink()
+        if not reply.get("ok"):
+            sys.exit(f"slack-post: {reply.get('error')}")
+        print(reply["permalink"])
+        sys.exit(0)
+    time.sleep(0.1)
+
+pending = OUTBOX / f"{request_id}.request.json"
+if pending.exists():
+    pending.unlink()
+    sys.exit("slack-post: Chrome never picked it up (is sitemods loaded? reload it); nothing was sent")
+sys.exit("slack-post: no reply within 60s; it may or may not have posted, check Slack")
