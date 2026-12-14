@@ -166,11 +166,15 @@ function connectOutbox() {
   if (outbox) return;
   try {
     outbox = chrome.runtime.connectNative("sitemods_host");
-  } catch {
+  } catch (e) {
+    console.error("sitemods_host connect failed:", e.message);
     outbox = null;
     return;
   }
-  outbox.onDisconnect.addListener(() => { outbox = null; });
+  outbox.onDisconnect.addListener(() => {
+    console.error("sitemods_host disconnected:", chrome.runtime.lastError?.message);
+    outbox = null;
+  });
   outbox.onMessage.addListener(async ({ id, channel, text }) => {
     try {
       const permalink = await postToChannel(channel, text);
