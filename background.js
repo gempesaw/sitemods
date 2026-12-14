@@ -188,6 +188,12 @@ async function showChannel(channelId, name) {
     args: [`/client/T02SX4ABHK4/${channelId}`, name],
     func: (path, name) => {
       if (location.pathname === path) return;
+      const channelId = path.split("/").pop();
+      const link = document.querySelector(`[data-qa-channel-sidebar-channel-id="${channelId}"]`);
+      if (link) {
+        link.click();
+        return;
+      }
       history.pushState(null, "", path);
       dispatchEvent(new PopStateEvent("popstate"));
       setTimeout(() => {
