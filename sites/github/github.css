@@ -78,3 +78,43 @@ html[data-sitemods-pr-chrome-hidden] [class*="prc-PageLayout-PageLayoutRoot"] {
   cursor: pointer;
 }
 .sitemods-branch:hover { color: var(--fgColor-accent, #4493f8); }
+
+.sitemods-sc {
+  position: relative;
+  align-self: center;
+  margin-left: 12px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  color: #fff;
+  background: #6e7781;
+}
+.sitemods-sc[data-status="approved"] { background: #1a7f37; }
+.sitemods-sc[data-status="hold"] { background: #bf8700; }
+.sitemods-sc[data-status="reviewing"], .sitemods-sc[data-status="queued"] { background: #0969da; }
+.sitemods-sc[data-status="error"] { background: #cf222e; }
+.sitemods-sc-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1000;
+  width: 560px;
+  max-height: 70vh;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--borderColor-default, #30363d);
+  border-radius: 8px;
+  background: var(--bgColor-default, #0d1117);
+  color: var(--fgColor-default, #e6edf3);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  white-space: normal;
+  font-size: 13px;
+  cursor: auto;
+}
+.sitemods-sc-head { font-weight: 600; margin-bottom: 4px; }
+.sitemods-sc-meta { color: var(--fgColor-muted, #8b949e); font-size: 12px; }
+.sitemods-sc-text { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sitemods-sc-run { border-top: 1px solid var(--borderColor-muted, #21262d); padding-top: 6px; margin-top: 6px; }
+.sitemods-sc-pop details summary { cursor: pointer; margin-top: 8px; color: var(--fgColor-muted, #8b949e); }

@@ -44,7 +44,8 @@
         "sites/github/pr-description-panel.js",
         "sites/github/pr-close.js",
         "sites/github/pr-reviews.js",
-        "sites/github/pr-branch.js"
+        "sites/github/pr-branch.js",
+        "sites/github/pr-small-changes.js"
       ],
       "css": [
         "sites/github/github.css"
