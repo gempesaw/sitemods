@@ -170,7 +170,31 @@ async function postToChannel(channelId, text) {
 
   const posted = await slackApi(session, "chat.postMessage", { channel: channelId, text: slackEscape(text) });
   const { permalink } = await slackApi(session, "chat.getPermalink", { channel: channelId, message_ts: posted.ts });
+  showChannel(channelId, name).catch((e) => console.error("showChannel:", e.message));
   return permalink;
+}
+
+async function showChannel(channelId, name) {
+  const tabs = await chrome.tabs.query({ url: "https://app.slack.com/*" });
+  const tab = tabs.find((t) => t.pinned) ?? tabs[0];
+  if (!tab) return;
+
+  await chrome.tabs.update(tab.id, { active: true });
+  await chrome.windows.update(tab.windowId, { focused: true });
+
+  await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    world: "MAIN",
+    args: [`/client/T02SX4ABHK4/${channelId}`, name],
+    func: (path, name) => {
+      if (location.pathname === path) return;
+      history.pushState(null, "", path);
+      dispatchEvent(new PopStateEvent("popstate"));
+      setTimeout(() => {
+        if (!document.title.includes(name)) location.href = path;
+      }, 1500);
+    },
+  });
 }
 
 let outbox = null;
