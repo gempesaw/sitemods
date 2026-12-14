@@ -96,10 +96,8 @@ html[data-sitemods-pr-chrome-hidden] [class*="prc-PageLayout-PageLayoutRoot"] {
 .sitemods-sc[data-status="reviewing"], .sitemods-sc[data-status="queued"] { background: #0969da; }
 .sitemods-sc[data-status="error"] { background: #cf222e; }
 .sitemods-sc-pop {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 1000;
+  position: fixed;
+  z-index: 2147483646;
   width: 560px;
   max-height: 70vh;
   overflow: auto;

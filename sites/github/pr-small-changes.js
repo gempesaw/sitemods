@@ -74,7 +74,7 @@
     badge.textContent = `small-changes: ${LABELS[data.status] ?? data.status}`;
     badge.dataset.status = data.status;
     badge.title = data.detail ?? "";
-    badge.querySelector(".sitemods-sc-pop")?.remove();
+    document.querySelector(".sitemods-sc-pop")?.remove();
     badge._data = data;
   }
 
@@ -90,9 +90,14 @@
   document.addEventListener("click", (e) => {
     const badge = e.target.closest?.(".sitemods-sc");
     const open = document.querySelector(".sitemods-sc-pop");
-    if (badge && !e.target.closest(".sitemods-sc-pop")) {
+    if (badge) {
       if (open) return open.remove();
-      if (badge._data) badge.append(popover(badge._data));
+      if (!badge._data) return;
+      const pop = popover(badge._data);
+      const rect = badge.getBoundingClientRect();
+      pop.style.top = `${rect.bottom + 6}px`;
+      pop.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - 576))}px`;
+      document.body.append(pop);
       return;
     }
     if (open && !e.target.closest(".sitemods-sc-pop")) open.remove();
