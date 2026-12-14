@@ -83,27 +83,40 @@ async function selectedText(tab, info) {
   }
 }
 
-async function slackTab() {
-  const [existing] = await chrome.tabs.query({ url: "https://app.slack.com/*" });
-  if (existing) return existing.id;
-  const tab = await chrome.tabs.create({ url: SELF_DM_URL, active: false });
-  return tab.id;
-}
 
 const SELF_DM = "D07FK5B346S";
 
-async function slackSession(tabId) {
-  for (let i = 0; i < 30; i++) {
-    try {
-      const r = await chrome.tabs.sendMessage(tabId, { type: "slack-session" });
-      if (r?.ok) return r;
-      if (r) throw new Error(r.error);
-    } catch (e) {
-      if (!/Receiving end|Could not establish/.test(e.message)) throw e;
+async function readSession(tabId) {
+  const [{ result }] = await chrome.scripting.executeScript({
+    target: { tabId },
+    args: ["T02SX4ABHK4"],
+    func: (team) => {
+      const t = JSON.parse(localStorage.getItem("localConfig_v2") ?? "null")?.teams?.[team];
+      return t?.token && t?.url ? { token: t.token, url: t.url } : null;
+    },
+  });
+  return result;
+}
+
+async function slackSession() {
+  const errors = [];
+  for (let i = 0; i < 20; i++) {
+    const tabs = await chrome.tabs.query({ url: "https://app.slack.com/*" });
+    if (!tabs.length) await chrome.tabs.create({ url: SELF_DM_URL, active: false });
+
+    for (const tab of tabs) {
+      if (tab.discarded || tab.status !== "complete") continue;
+      try {
+        const session = await readSession(tab.id);
+        if (session) return session;
+        errors.push(`tab ${tab.id}: not signed in`);
+      } catch (e) {
+        errors.push(`tab ${tab.id}: ${e.message}`);
+      }
     }
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  throw new Error("Slack tab never answered; reload it");
+  throw new Error(`no Slack tab gave a session (${[...new Set(errors)].join("; ") || "none loaded"})`);
 }
 
 async function slackApi(session, method, params) {
@@ -127,9 +140,9 @@ function slackEscape(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-async function sendToSlack(tabId, text) {
+async function sendToSlack(text) {
   try {
-    const session = await slackSession(tabId);
+    const session = await slackSession();
 
     const me = (await slackApi(session, "auth.test", {})).user_id;
     const { channel } = await slackApi(session, "conversations.info", { channel: SELF_DM });
@@ -151,7 +164,7 @@ async function postToChannel(channelId, text) {
   const name = OUTBOX_CHANNELS[channelId];
   if (!name) throw new Error(`refusing: ${channelId} is not on the allowlist`);
 
-  const session = await slackSession(await slackTab());
+  const session = await slackSession();
   const { channel } = await slackApi(session, "conversations.info", { channel: channelId });
   if (channel.name !== name) throw new Error(`refusing: ${channelId} is #${channel.name}, expected #${name}`);
 
@@ -197,7 +210,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const text = await selectedText(tab, info);
   if (!text?.trim()) return pageToast(tab.id, "Nothing selected", true);
 
-  const r = await sendToSlack(await slackTab(), `${text}\n\n${tab.url}`);
+  const r = await sendToSlack(`${text}\n\n${tab.url}`);
   pageToast(tab.id, r.ok ? "Sent to your Slack DM" : `Slack DM failed: ${r.error}`, !r.ok);
 });
 
