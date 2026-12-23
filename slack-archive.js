@@ -39,18 +39,22 @@ async function userName(session, cache, id) {
 
 async function startArchive(channel) {
   if (await archiveState()) throw new Error("a download is already running; stop it first");
-  if (!channel.startsWith("D")) throw new Error(`open a DM first; this page is ${channel || "not a conversation"}`);
+  if (!/^[CDG]/.test(channel)) throw new Error("open a DM or group DM first");
 
   const session = await slackSession();
   const { channel: info } = await slackApi(session, "conversations.info", { channel });
+  if (!info.is_im && !info.is_mpim) throw new Error(`${channel} is a channel; only DMs and group DMs for now`);
+
   const names = {};
-  const label = info.is_im ? await userName(session, names, info.user) : info.name ?? channel;
+  const label = info.is_im
+    ? await userName(session, names, info.user)
+    : info.name.replace(/^mpdm-/, "").replace(/-\d+$/, "").replace(/--/g, "+");
 
   const done = (await chrome.storage.local.get(ARCHIVE_DONE_KEY))[ARCHIVE_DONE_KEY] ?? {};
   await saveArchive({
     channel,
     label,
-    dir: `slack-dm-${safe(label)}`,
+    dir: `slack-${info.is_im ? "dm" : "group"}-${safe(label)}`,
     since: Math.floor(Date.now() / 1000) - LOOKBACK_SECONDS,
     page: 1,
     listed: false,
@@ -137,7 +141,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
     id: "slack-archive-start",
-    title: "Start downloading all files in this DM",
+    title: "Start downloading all files in this DM or group DM",
     contexts: ["page", "link", "image", "selection"],
     documentUrlPatterns: ["https://app.slack.com/*"],
   });
