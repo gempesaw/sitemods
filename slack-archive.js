@@ -39,7 +39,7 @@ async function userName(session, cache, id) {
 
 async function startArchive(channel) {
   if (await archiveState()) throw new Error("a download is already running; stop it first");
-  if (!channel.startsWith("D")) throw new Error("only DMs are supported for now");
+  if (!channel.startsWith("D")) throw new Error(`open a DM first; this page is ${channel || "not a conversation"}`);
 
   const session = await slackSession();
   const { channel: info } = await slackApi(session, "conversations.info", { channel });
@@ -137,9 +137,9 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
     id: "slack-archive-start",
-    title: "Download all files in this DM (2 years, slowly)",
+    title: "Start downloading all files in this DM",
     contexts: ["page", "link", "image", "selection"],
-    documentUrlPatterns: ["https://app.slack.com/client/*/D*"],
+    documentUrlPatterns: ["https://app.slack.com/*"],
   });
   chrome.contextMenus.create({
     id: "slack-archive-stop",
@@ -159,7 +159,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   }
 
   if (info.menuItemId !== "slack-archive-start") return;
-  const channel = new URL(tab.url).pathname.split("/")[3];
+  const channel = new URL(tab.url).pathname.split("/")[3] ?? "";
   try {
     const label = await startArchive(channel);
     pageToast(tab.id, `Downloading files from ${label} into ~/Downloads, one every 30s. Progress is on the sitemods icon.`);
