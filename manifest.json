@@ -8,13 +8,14 @@
     "contextMenus",
     "scripting",
     "nativeMessaging",
-    "alarms"
+    "alarms",
+    "downloads"
   ],
   "host_permissions": [
     "<all_urls>"
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "sw.js"
   },
   "content_scripts": [
     {
@@ -70,5 +71,8 @@
   "options_ui": {
     "page": "options.html",
     "open_in_tab": true
+  },
+  "action": {
+    "default_title": "sitemods"
   }
 }
